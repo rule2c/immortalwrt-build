@@ -1,0 +1,101 @@
+name: 编译固件
+
+on:
+  schedule:
+    - cron: "17 3 * * 6" # 避开整点：整点任务扎堆，GitHub 可能延迟甚至丢弃
+      timezone: "Asia/Shanghai"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.device }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: x86
+            repo: immortalwrt/immortalwrt
+            branch: openwrt-25.12
+            prepare: |
+              git clone --depth 1 https://github.com/timsaya/openwrt-bandix.git package/openwrt-bandix
+              git clone --depth 1 https://github.com/timsaya/luci-app-bandix.git package/luci-app-bandix
+            firmware: "*-combined-efi.*"
+          - device: ax6000
+            repo: padavanonly/immortalwrt-mt798x-24.10
+            branch: openwrt-24.10-6.6
+            # turboacc 依赖 btrfs，不去掉的话固件里会多出 7 个用不到的内核模块
+            prepare: sed -i 's/ +kmod-fs-btrfs//' package/mtk/applications/luci-app-turboacc-mtk/Makefile
+            firmware: "*-ax6000-stock-*"
+    defaults:
+      run:
+        working-directory: openwrt
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 安装编译依赖
+        working-directory: .
+        run: |
+          # 清单取自两个源码仓库的 README
+          sudo apt-get update
+          sudo apt-get install -y ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
+            bzip2 ccache clang cmake cpio curl device-tree-compiler ecj fastjar flex gawk gettext gcc-multilib \
+            g++-multilib git gnutls-dev gperf haveged help2man intltool lib32gcc-s1 libc6-dev-i386 libelf-dev \
+            libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev libncurses-dev libpython3-dev \
+            libreadline-dev libssl-dev libtool libyaml-dev libz-dev lld llvm lrzsz mkisofs msmtp nano \
+            ninja-build p7zip p7zip-full patch pkgconf python3 python3-pip python3-ply python3-docutils \
+            python3-pyelftools qemu-utils re2c rsync scons squashfs-tools subversion swig texinfo uglifyjs \
+            upx-ucl unzip vim wget xmlto xxd zlib1g-dev zstd
+
+      - name: 拉源码
+        working-directory: .
+        # 不能用 --depth 1：固件版本号里的 r 序号按提交总数算
+        run: git clone --filter=blob:none --single-branch -b ${{ matrix.branch }} https://github.com/${{ matrix.repo }} openwrt
+
+      - name: 加第三方 feed 和包
+        run: |
+          echo 'src-git netcontrol https://github.com/rule2c/luci-app-netcontrol.git' >> feeds.conf.default
+          echo 'src-git nikki https://github.com/nikkinikki-org/OpenWrt-nikki.git;main' >> feeds.conf.default
+          ${{ matrix.prepare }}
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: 展开配置
+        run: |
+          # ccache 和 Go 缓存写的是本机目录，这里没有
+          sed -e '/^CONFIG_CCACHE/d' -e '/^CONFIG_GOLANG_BUILD_CACHE_DIR/d' ../${{ matrix.device }}.config > .config
+          make defconfig
+          # 找不到的包会被 defconfig 静默去掉，固件照样编得出来，所以要核对
+          apps() { grep -oP '^CONFIG_PACKAGE_\Kluci-(app|theme)-[^=]+(?==y)' "$1" | grep -v _INCLUDE_ | sort; }
+          lost=$(comm -23 <(apps ../${{ matrix.device }}.config) <(apps .config) | xargs)
+          if [ -n "$lost" ]; then
+            echo "::error::这些包没选上：$lost"
+            exit 1
+          fi
+
+      - name: 编译
+        run: |
+          # 并行失败就单线程重跑，日志里才看得清是哪个包出错
+          make -j$(nproc) || make -j1 V=s
+          df -h .
+
+      - name: 发布固件
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }} # 不指定的话，gh 会把当前目录认成上游源码仓库
+        run: |
+          cd bin/targets/*/*/
+          tag=${{ matrix.device }}-$(TZ=Asia/Shanghai date +%Y%m%d-%H%M)
+          {
+            echo "源码 $(cat version.buildinfo)"
+            echo
+            grep -hE '^(kernel|nikki|mihomo-meta|tailscale|bandix) - ' *.manifest | sort -u | sed 's/^/- /'
+          } > notes.md
+          gh release create "$tag" ${{ matrix.firmware }} *.manifest --title "$tag" --notes-file notes.md
+          # 每台只留最近 4 版
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep '^${{ matrix.device }}-' | tail -n +5 |
+            xargs -rI{} gh release delete {} --cleanup-tag --yes
