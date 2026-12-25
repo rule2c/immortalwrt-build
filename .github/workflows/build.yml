@@ -96,6 +96,6 @@ jobs:
             grep -hE '^(kernel|nikki|mihomo-meta|tailscale|bandix) - ' *.manifest | sort -u | sed 's/^/- /'
           } > notes.md
           gh release create "$tag" ${{ matrix.firmware }} *.manifest --title "$tag" --notes-file notes.md
-          # 每台只留最近 4 版
-          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep '^${{ matrix.device }}-' | tail -n +5 |
+          # 每台只留最近 4 版；按标签里的时间排，各版常指向同一个提交，默认顺序靠不住
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep '^${{ matrix.device }}-' | sort -r | tail -n +5 |
             xargs -rI{} gh release delete {} --cleanup-tag --yes
