@@ -30,6 +30,10 @@ jobs:
             # turboacc 依赖 btrfs，不去掉的话固件里会多出 7 个用不到的内核模块
             prepare: sed -i 's/ +kmod-fs-btrfs//' package/mtk/applications/luci-app-turboacc-mtk/Makefile
             firmware: "*-ax6000-stock-*"
+          - device: newifi3
+            repo: immortalwrt/immortalwrt
+            branch: openwrt-25.12
+            firmware: "*-squashfs-sysupgrade.bin"
     defaults:
       run:
         working-directory: openwrt
