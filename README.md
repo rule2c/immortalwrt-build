@@ -9,5 +9,5 @@
 | Newifi 3（D2） | `newifi3.config` | [immortalwrt/immortalwrt](https://github.com/immortalwrt/immortalwrt) `openwrt-25.12` | `*-squashfs-sysupgrade.bin` |
 
 - **手动编译**：Actions → 编译固件 → Run workflow。
-- **改包**：在本机源码树里 `make menuconfig`，把 `.config` 覆盖到上表对应的文件，提交并推送。新包如果不在现有 feed 里，还要在 `.github/workflows/build.yml` 里加源。
+- **改包**：三台做法相同：临时克隆上表对应的源码，按 `.github/workflows/build.yml` 加好 feed 和包，把对应的配置文件复制为 `.config`，`make menuconfig` 改完再覆盖回去，提交并推送。新包如果不在现有 feed 里，还要在 `.github/workflows/build.yml` 里加源。
 - **定时停了**：公开仓库连续 60 天没有活动，GitHub 会停掉定时任务，到 Actions 页面点 Enable workflow 恢复。
