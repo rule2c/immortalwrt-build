@@ -1,6 +1,6 @@
 # immortalwrt-build
 
-三台路由器的 ImmortalWrt 固件，每周六凌晨自动编译，成品在 [Releases](../../releases)，每台只留最近 4 版。
+三台路由器的 ImmortalWrt 固件，每周六凌晨自动编译，成品在 [Releases](../../releases)，每台只留最近 2 版。
 
 | 设备 | 配置 | 源码 | 升级用的文件 |
 |---|---|---|---|
