@@ -37,6 +37,7 @@ jobs:
           - device: wndr4300
             repo: immortalwrt/immortalwrt
             branch: openwrt-25.12
+            prepare: cp -r ../wndr4300-files files
             firmware: "*-squashfs-*" # 原厂固件首刷要用 factory.img
     defaults:
       run:

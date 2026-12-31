@@ -1,0 +1,21 @@
+#!/bin/sh
+# 出厂默认当有线 AP；LAN 地址在 wndr4300.config 里设
+
+# 保留配置升级后本脚本还会再跑，有标记就跳过，免得覆盖后来改的设置
+uci -q get system.ap_init > /dev/null && exit 0
+
+uci -q batch <<-EOT
+	set network.lan.gateway='192.168.1.1'
+	delete network.lan.dns
+	add_list network.lan.dns='192.168.1.1'
+	commit network
+	set dhcp.lan.ignore='1'
+	set dhcp.lan.dhcpv4='disabled'
+	set dhcp.lan.dhcpv6='disabled'
+	set dhcp.lan.ra='disabled'
+	commit dhcp
+	set system.ap_init='ap_init'
+	commit system
+EOT
+
+exit 0
