@@ -34,6 +34,10 @@ jobs:
             repo: immortalwrt/immortalwrt
             branch: openwrt-25.12
             firmware: "*-squashfs-sysupgrade.bin"
+          - device: wndr4300
+            repo: immortalwrt/immortalwrt
+            branch: openwrt-25.12
+            firmware: "*-squashfs-*" # 原厂固件首刷要用 factory.img
     defaults:
       run:
         working-directory: openwrt
