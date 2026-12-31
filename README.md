@@ -9,7 +9,7 @@
 | Newifi 3（D2） | `newifi3.config` | [immortalwrt/immortalwrt](https://github.com/immortalwrt/immortalwrt) `openwrt-25.12` | `*-squashfs-sysupgrade.bin` |
 | Netgear WNDR4300 v1 | `wndr4300.config` | [immortalwrt/immortalwrt](https://github.com/immortalwrt/immortalwrt) `openwrt-25.12` | `*-squashfs-sysupgrade.bin`，原厂固件首刷用 `*-squashfs-factory.img` |
 
-WNDR4300 的固件只当有线 AP 用：没有 DHCP、防火墙和拨号，默认 IP 192.168.1.61，网线插 LAN 口。v2 硬件不同，不能刷。
+WNDR4300 用的是 ImmortalWrt 默认包，不加插件，默认 IP 192.168.7.1。v2 硬件不同，不能刷。
 
 - **手动编译**：Actions → 编译固件 → Run workflow。
 - **改包**：做法相同：临时克隆上表对应的源码，按 `.github/workflows/build.yml` 加好 feed 和包，把对应的配置文件复制为 `.config`，`make menuconfig` 改完再覆盖回去，提交并推送。`wndr4300.config` 只写了和默认不同的项，改完用 `./scripts/diffconfig.sh` 导出再覆盖。新包如果不在现有 feed 里，还要在 `.github/workflows/build.yml` 里加源。
