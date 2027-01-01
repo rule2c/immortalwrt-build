@@ -73,7 +73,15 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
+      - name: 检查有没有大幅更新
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }} # 不指定的话，gh 会把当前目录认成上游源码仓库
+        run: python3 ../check.py ${{ matrix.device }} ../changes.md
+
       - name: 展开配置
+        if: steps.check.outputs.build == 'true'
         run: |
           # ccache 和 Go 缓存写的是本机目录，这里没有
           sed -e '/^CONFIG_CCACHE/d' -e '/^CONFIG_GOLANG_BUILD_CACHE_DIR/d' ../${{ matrix.device }}.config > .config
@@ -87,15 +95,17 @@ jobs:
           fi
 
       - name: 编译
+        if: steps.check.outputs.build == 'true'
         run: |
           # 并行失败就单线程重跑，日志里才看得清是哪个包出错
           make -j$(nproc) || make -j1 V=s
           df -h .
 
       - name: 发布固件
+        if: steps.check.outputs.build == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }} # 不指定的话，gh 会把当前目录认成上游源码仓库
+          GH_REPO: ${{ github.repository }}
         run: |
           cd bin/targets/*/*/
           tag=${{ matrix.device }}-$(TZ=Asia/Shanghai date +%Y%m%d-%H%M)
@@ -103,8 +113,10 @@ jobs:
             echo "源码 $(cat version.buildinfo)"
             echo
             grep -hE '^(kernel|nikki|mihomo-meta|tailscale|bandix) - ' *.manifest | sort -u | sed 's/^/- /'
+            echo
+            cat "$GITHUB_WORKSPACE/changes.md"
           } > notes.md
-          gh release create "$tag" ${{ matrix.firmware }} *.manifest --title "$tag" --notes-file notes.md
+          gh release create "$tag" ${{ matrix.firmware }} *.manifest feeds.buildinfo --title "$tag" --notes-file notes.md
           # 每台只留最近 2 版；按标签里的时间排，各版常指向同一个提交，默认顺序靠不住
           gh release list --limit 100 --json tagName --jq '.[].tagName' | grep '^${{ matrix.device }}-' | sort -r | tail -n +3 |
             xargs -rI{} gh release delete {} --cleanup-tag --yes
